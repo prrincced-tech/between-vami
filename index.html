@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>между вами что-то есть</title>
+<style>
+*{box-sizing:border-box}html{background:#090908;scrollbar-width:none;overscroll-behavior:none}body{margin:0;height:300vh;height:300svh;color:#fff8ed;font:15px Arial,sans-serif}::-webkit-scrollbar{display:none}
+main{touch-action:pan-x pinch-zoom;position:fixed;inset:0;overflow:hidden;isolation:isolate}canvas,.stage,.wash,.world{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.world{opacity:0;overflow:hidden}.stage{will-change:transform}.stage img{position:absolute;left:0;top:0;display:block;transform-origin:0 0;will-change:transform;user-select:none}
+#relax,#woman,#pull,#drop,#arrow{display:none}.wash{background:linear-gradient(#100c0766,transparent 30%,transparent 65%,#10100688),#100c0915}
+#title{position:absolute;left:0;top:0;transform-origin:50% 50%;text-align:center;white-space:nowrap;margin:0;font:400 64px/.89 'Times New Roman',serif;letter-spacing:-.044em;text-shadow:0 2px 18px #0d0b054d;pointer-events:none}
+#title i{display:block;letter-spacing:-.052em}
+#rules{position:absolute;border:1px solid #f5ecd560;pointer-events:none}
+#prices{color:#fff8ed;position:absolute;width:min(315px,83vw,62svh);left:50%;text-align:center;display:flex;gap:12px;flex-direction:column;align-items:center}
+.offer{display:block;padding:0 5px;width:100%;height:clamp(41px,6.6svh,58px);line-height:clamp(39px,6.6svh - 2px,56px);font-size:clamp(16px,2.25svh,19px);letter-spacing:-.03em;border-radius:100px;border:1px solid #fff8ed}
+.offer:first-child{background:#fff7e8;color:#201e1a}
+.free{text-decoration:underline;text-underline-offset:5px;margin-top:8px;font-size:15px}
+
+#hint{position:absolute;bottom:max(25px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 20px;font-size:14px;white-space:nowrap;text-shadow:0 1px 6px #0008}
+
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
+@media(max-height:540px){#prices{gap:6px}.free{margin-top:1px}#hint{bottom:6px}}
+</style></head>
+<body><main><div class="world"><div class="stage"><img id="land" alt=""><img id="relax" alt=""><img id="woman" alt=""><canvas id="rig"></canvas><img id="pull" alt=""><img id="drop" alt=""><img id="arrow" alt=""></div><div class="wash"></div></div>
+<canvas aria-hidden="true"></canvas><div id="rules"></div>
+<h1 id="title">между вами<i>что-то есть</i></h1>
+<div id="prices" style="opacity:0"><span class="offer">один вечер · 1000 ₽</span><span class="offer">месяц · 3000 ₽</span><span class="free">попробовать бесплатно</span></div>
+<div id="hint" style="opacity:0"><span>листайте вниз</span><svg viewBox="0 0 24 24"><path d="M12 2v19m-7-7 7 7 7-7"/></svg></div>
+
+</main><script>
+const media=null;
+</script><script src="scene.js"></script></body></html>

@@ -480,13 +480,14 @@ const zoomed=()=>window.visualViewport&&visualViewport.scale>1.01;
 function endTouch(){drag=null}
 addEventListener('touchstart',event=>{
  endTouch();
- if(event.target.closest?.('#tilt')||event.touches.length!==1||zoomed())return;
+ if(event.touches.length!==1||zoomed())return;
  const touch=event.touches[0];
  drag={id:touch.identifier,y:touch.clientY,start:scrollY,range:Math.max(1,document.documentElement.scrollHeight-innerHeight),height:innerHeight}
 },{passive:true});
 addEventListener('touchmove',event=>{
  if(!drag||event.touches.length!==1||zoomed()){endTouch();return}
  const touch=event.touches[0];if(touch.identifier!==drag.id)return;
+ if(event.target.closest?.('#tilt')&&Math.abs(drag.y-touch.clientY)<6&&scrollY===drag.start)return;
  if(event.cancelable)event.preventDefault();
  const delta=(drag.y-touch.clientY)/drag.height;
  // A half-screen stroke travels ~20%, a full stroke at most one quarter.

@@ -231,7 +231,7 @@ function shotDistance(t){
 }
 function archer(b,end,p,impact){
  const released=p>=.48,flight=step(.48,.65,p);
- const phase=released?step(.48,.73,p):s(.06,.448,p);
+ const phase=released?step(.48,.738,p):s(.06,.448,p);
  const frame=8*(.58*phase+.42*ease(phase)),index=Math.min(7,Math.floor(frame));
  const between=points=>points[index].map((v,i)=>mix(v,points[index+1][i],frame-index));
  const [hx,hy]=released?fingers[8]:between(fingers), [x,y,u,v]=released?between(tips):tips[0];
@@ -285,8 +285,11 @@ const portrait=document.createElement('canvas'),brush=portrait.getContext('2d');
 portrait.width=small?570:1140;portrait.height=small?690:1380;
 if(small)brush.scale(.5,.5);
 let lastEye=-1,lastHand=-1;
-function response(hit){
- const eye=15*s(.012,.134,hit),hand=15*s(.039,.188,hit);
+function response(hit,position){
+ // She opens her fingers towards the bow, then releases them a little after her gaze softens.
+ const blink=reduced?0:s(.233,.254,position)*(1-s(.254,.287,position));
+ const eye=15*Math.max(blink,s(.009,.115,hit));
+ const hand=15*Math.max(reduced?0:.82*(1-s(.162,.396,position)),s(.044,.181,hit));
 
  if(lastEye===eye&&lastHand===hand)return portrait;
  if(lastEye<0)brush.drawImage(E.woman,0,0);
@@ -394,6 +397,30 @@ function setupParallax(){
   recenter();tiltButton.setAttribute('aria-pressed',String(tiltOn));
  };
 }
+// Move around a point of support without letting the whole figure slide.
+function lean(body,x,y,degrees){
+ const before=point(body,x,y);
+ body[3]+=degrees;
+ const after=point(body,x,y);
+ body[0]+=before[0]-after[0];body[1]+=before[1]-after[1]
+}
+function gesture(a,b,position,impact){
+ if(reduced)return;
+ const arrival=1-s(.075,.307,position);
+ const reach=s(.18,.491,position);
+ const brace=s(.21,.414,position);
+ const release=s(launch,.533,position);
+ const settle=s(.522,.734,position);
+ const inhale=s(-.072,.016,impact);
+ const soften=s(.014,.165,impact);
+ // The hand reaches first. The weight rests at the sash through the exhale.
+ lean(a,.486,.42,-3.4*arrival+2.6*reach-1.15*inhale-3.65*soften);
+ a[0]+=U*(-(mob?85:145)*arrival+9*reach-7*soften);
+ a[1]+=U*(57*arrival-14*reach-8*inhale+18*soften);
+ // Draw back against the bow, then follow the string and recover.
+ b[0]+=U*((mob?57:113)*(1-s(.086,.266,position))+19*brace-27*release+9*settle);
+ b[1]+=U*(-44*(1-s(.09,.291,position))-10*brace+14*release-8*settle);
+}
 function paint(position){
  // At ~21% per swipe the second gesture ends on full draw.
  const impact=position-contact;
@@ -414,14 +441,21 @@ function paint(position){
  tiltButton.hidden=!tiltAvailable||position<.14||position>.838;
  const a=[X+U*(mob?280:461),Y+U*(mob?1015:387),U*724*.94,mob?-12:12,345/670,69/811,1380/1140];
  const b=[X+U*(mob?701:1430),Y+U*(mob?564:255),U*(mob?524:747)*.94*.944,0,203/700,298/700,1/.944];
+ gesture(a,b,position,impact);
  const end=point(a,mob?.477:.502,.272),aimPt=point(b,120/300,141/300);
  b[3]=Math.atan2(end[1]-aimPt[1],end[0]-aimPt[0])*180/Math.PI-144.93;
+ if(!reduced){
+  const ready=1-s(.125,.408,position);
+  const follow=s(launch,.533,position);
+  // Keep the grip steady as the rear elbow rises.
+  lean(b,25/300,204/300,-4.4*ready-2.6*follow+1.5*s(.57,.789,position));
+ }
  rig.style.opacity=s(.096,.207,position);
  g.clearRect(0,0,W,H);
  if(position>.096&&timeline<.964){
  g.save();g.translate(a[0],a[1]);g.rotate(a[3]*Math.PI/180);
- g.drawImage(response(impact),-a[4]*a[2],-a[5]*a[2]*a[6],a[2],a[2]*a[6]);g.restore();
- const [ax,ay,dir,flight]=archer(b,end,p,impact);
+ g.drawImage(response(impact,position),-a[4]*a[2],-a[5]*a[2]*a[6],a[2],a[2]*a[6]);g.restore();
+ archer(b,end,p,impact);
  finishSurface();
  ctx.clearRect(0,0,W,H);
  world.style.opacity=1;

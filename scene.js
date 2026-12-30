@@ -329,6 +329,71 @@ function finishSurface(){
  const scale=Math.max(.62,Math.min(1.15,W/1240));
  g.scale(scale,scale);g.fillRect(0,0,W/scale,H/scale);g.restore()
 }
+// Perspective changes affect the landscape transform only, never the figure canvas.
+const tiltButton=$('#tilt');
+const tiltAvailable=!reduced&&navigator.maxTouchPoints>0&&!!window.DeviceOrientationEvent;
+let tiltOn=false,neutral=null,panFrame=0,previous=0;
+let px=0,py=0,tx=0,ty=0,backgroundWidth=0,gain=0,drift=0;
+function positionLandscape(){
+ if(!backgroundWidth||!E.land.naturalWidth)return;
+ const height=backgroundWidth*E.land.naturalHeight/E.land.naturalWidth;
+ const dx=Math.min(W*.048,Math.max(0,(backgroundWidth-W)/2-2));
+ const dy=Math.min(H*.039,Math.max(0,(height-H)/2-2));
+ put(E.land,W/2-dx*gain*px,H/2+dy*gain*(drift-.64*py),backgroundWidth,0,.5,.5);
+}
+function easePan(now){
+ panFrame=0;
+ const weight=1-Math.exp(-Math.min(40,previous?now-previous:16)/82);
+ previous=now;
+ px+=(tx-px)*weight;py+=(ty-py)*weight;
+ const settled=Math.abs(tx-px)+Math.abs(ty-py)<.002;
+ if(settled){px=tx;py=ty;previous=0}
+ if(gain)positionLandscape();
+ if(!settled)panFrame=requestAnimationFrame(easePan);
+}
+function aim(x,y){
+ if(reduced)return;
+ tx=Math.max(-1,Math.min(1,x));ty=Math.max(-1,Math.min(1,y));
+ if(!gain||document.hidden){px=tx;py=ty;return}
+ if(!panFrame)panFrame=requestAnimationFrame(easePan)
+}
+function recenter(){neutral=null;aim(0,0)}
+function orient(e){
+ if(!tiltOn||document.hidden||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
+ const rad=Math.PI/180;
+ const direction=(screen.orientation?.angle??window.orientation??0)*rad;
+ const pitch=e.beta*rad,roll=e.gamma*rad;
+ const raw=[Math.cos(pitch)*Math.sin(roll),Math.sin(pitch),Math.cos(pitch)*Math.cos(roll)];
+ if(!neutral)neutral=raw;
+ const x=raw[0]-neutral[0],y=(raw[1]-neutral[1])*neutral[2]-(raw[2]-neutral[2])*neutral[1];
+ const quiet=v=>Math.sign(v)*Math.max(0,Math.abs(v)-.009)*3.7;
+ aim(quiet(x*Math.cos(direction)+y*Math.sin(direction)),quiet(y*Math.cos(direction)-x*Math.sin(direction)))
+}
+function setupParallax(){
+ if(reduced)return;
+ addEventListener('pointermove',e=>{
+  if(!tiltOn&&e.pointerType==='mouse')aim(2*e.clientX/W-1,2*e.clientY/H-1)
+ },{passive:true});
+ document.documentElement.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!tiltOn)recenter()});
+ addEventListener('blur',recenter);
+ addEventListener('orientationchange',recenter);
+ document.addEventListener('visibilitychange',recenter);
+ if(!tiltAvailable)return;
+ tiltButton.onclick=async()=>{
+  const sensor=window.DeviceOrientationEvent;
+  if(!tiltOn&&typeof sensor.requestPermission==='function'){
+   try{
+    if(await sensor.requestPermission()!=='granted')throw Error('denied')
+   }catch{
+    tiltButton.textContent='Наклон недоступен';tiltButton.disabled=true;return
+   }
+  }
+  tiltOn=!tiltOn;
+  if(tiltOn)addEventListener('deviceorientation',orient,{passive:true});
+  else removeEventListener('deviceorientation',orient);
+  recenter();tiltButton.setAttribute('aria-pressed',String(tiltOn));
+ };
+}
 function paint(position){
  // At ~21% per swipe the second gesture ends on full draw.
  const impact=position-contact;
@@ -336,35 +401,24 @@ function paint(position){
   +.0224*step(.408,launch,position)+.119*step(launch,contact,position)
   +.245*step(contact,1,position);
  const timeline=Math.min(.75,progress)+.25*step(.838,1,position);
- const lift=s(.014,.185,impact);
- const breath=s(0,.064,impact)*(1-s(.064,.183,impact));
- const focus=s(.0,.173,impact)*(1-s(.20,.32,impact));
- const t=1.48+progress*9.24,p=step(.30,1,progress);
+ const p=step(.30,1,progress);
  if(!E.land.naturalWidth)return;
- let intro=s(.069,.332,progress),approach=s(.01,.44,p),pull=s(.755,.946,timeline),shot=s(.48,.65,p);
- let f=reduced?0:Math.sin(t*1.32)*.006,turn=reduced?0:Math.sin(t*.88);
- let zoom=1+.47*(1-intro)+.08*approach+.19*pull+.072*focus;
- let bgW=base*(mob?1:16/9)*zoom;
- put(E.land,W/2,H/2,bgW,0,.5,.5);
- let z=1+1.10*(1-intro)-.06*approach+.53*pull;
- let dx=(mob?1110:1540)*(1-intro)**1.12;
- let a=[X+U*((mob?290:537)-dx-(mob?510*(1-s(.11,.185,progress)):0)-(mob?10:76)*approach-(mob?135:365)*pull),Y+U*((mob?958:345)+(mob?190:-165)*(1-intro)+(mob?57:42)*approach+designH*f),U*(mob?724:724)*z,(mob?-12:12)-(mob?-19:15)*(1-intro)+turn*.65,345/670,69/811,1380/1140];
- let b=[X+U*((mob?692:1370)+dx+(mob?9:60)*approach+(mob?147:400)*pull),Y+U*((mob?585:271)-188*(1-intro)-(mob?21:16)*approach-designH*f),U*(mob?524:747)*z,(mob?-16:20.5)+19*(1-intro)-turn*.7-4*shot,203/700,298/700,1/.944];
- b[2]*=.944;
- // Rotate about the waist so her head lifts and her feet follow naturally.
- const waist=point(a,.49,.423);
- a[3]-=2.4*lift+1.35*breath;
- a[2]*=1+focus*(mob?.122:.18);
- const pivot=point(a,.49,.423);
- a[0]+=waist[0]-pivot[0]+U*((mob?61:124)*focus-9*breath);
- a[1]+=waist[1]-pivot[1]+U*((mob?-33:-12)*lift+7*breath);
- b[0]+=U*(mob?46:98)*focus;b[1]-=U*22*focus;
- const end=point(a,mob?.477:.502,.272);
- const aimPt=point(b,120/300,141/300);
- const desired=Math.atan2(end[1]-aimPt[1],end[0]-aimPt[0])*180/Math.PI-144.93;
- b[3]=mix(b[3],desired,approach)-1*shot;
+ const intro=s(.069,.332,progress),pull=s(.755,.946,timeline);
+ const zoom=reduced?1.13:1.13+.34*(1-intro)+.17*pull+.035*s(.22,.81,position);
+ const bgW=base*(mob?1:16/9)*zoom;
+ backgroundWidth=bgW;
+ // At both transition boundaries the shader and the CSS landscape share the same origin.
+ gain=reduced?0:s(.144,.28,timeline)*(1-s(.794,.838,position));
+ drift=.34-.68*s(.14,.81,position);
+ positionLandscape();
+ tiltButton.hidden=!tiltAvailable||position<.14||position>.838;
+ const a=[X+U*(mob?280:461),Y+U*(mob?1015:387),U*724*.94,mob?-12:12,345/670,69/811,1380/1140];
+ const b=[X+U*(mob?701:1430),Y+U*(mob?564:255),U*(mob?524:747)*.94*.944,0,203/700,298/700,1/.944];
+ const end=point(a,mob?.477:.502,.272),aimPt=point(b,120/300,141/300);
+ b[3]=Math.atan2(end[1]-aimPt[1],end[0]-aimPt[0])*180/Math.PI-144.93;
+ rig.style.opacity=s(.096,.207,position);
  g.clearRect(0,0,W,H);
- if(position>.085&&timeline<.964){
+ if(position>.096&&timeline<.964){
  g.save();g.translate(a[0],a[1]);g.rotate(a[3]*Math.PI/180);
  g.drawImage(response(impact),-a[4]*a[2],-a[5]*a[2]*a[6],a[2],a[2]*a[6]);g.restore();
  const [ax,ay,dir,flight]=archer(b,end,p,impact);
@@ -426,7 +480,7 @@ const zoomed=()=>window.visualViewport&&visualViewport.scale>1.01;
 function endTouch(){drag=null}
 addEventListener('touchstart',event=>{
  endTouch();
- if(event.touches.length!==1||zoomed())return;
+ if(event.target.closest?.('#tilt')||event.touches.length!==1||zoomed())return;
  const touch=event.touches[0];
  drag={id:touch.identifier,y:touch.clientY,start:scrollY,range:Math.max(1,document.documentElement.scrollHeight-innerHeight),height:innerHeight}
 },{passive:true});
@@ -460,6 +514,6 @@ async function init(){
  if(!small)makeGrain();E.land.onload=()=>{if(!small)makeGrain();redraw()};
  addEventListener('resize',()=>{if(world.offsetWidth!==W||world.offsetHeight!==H){layout();redraw()}});
  addEventListener('scroll',()=>{if(!raf)redraw()},{passive:true});
- redraw();window.ready=true;
+ setupParallax();redraw();window.ready=true;
 }
 init();

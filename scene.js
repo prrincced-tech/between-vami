@@ -44,7 +44,11 @@ for(let size=128;size>=2;size/=2){
   }
  }
 }
-function noise(x,y){return field[((y&511)<<9)+(x&511)]}
+function noise(x,y){
+ const a=Math.floor(x),b=Math.floor(y),i=(b&511)*512,k=((b+1)&511)*512;
+ return mix(mix(field[i+(a&511)],field[i+((a+1)&511)],x-a),
+            mix(field[k+(a&511)],field[k+((a+1)&511)],x-a),y-b)
+}
 // A fixed cloud texture in world coordinates. Its zoom is driven by the same scroll value as the aperture.
 const sky=E.night;
 // A single moving cutout with a textured rim. No pixel readback or texture uploads.
@@ -218,16 +222,16 @@ function makeArrow(){
 }
 function archer(b,end,p,impact){
  const released=p>=.48,flight=step(.48,.65,p);
- const phase=released?step(.48,.73,p):step(.06,.448,p);
+ const phase=released?step(.48,.73,p):s(.06,.448,p);
  const frame=8*(.58*phase+.42*ease(phase)),index=Math.min(7,Math.floor(frame));
  const between=points=>points[index].map((v,i)=>mix(v,points[index+1][i],frame-index));
  const [hx,hy]=released?fingers[8]:between(fingers), [x,y,u,v]=released?between(tips):tips[0];
  const hand=point(b,hx/300,hy/300),rest=point(b,25/300,204/300);
- const target=released?end:rest;
+
  const origin=Math.atan2(rest[1]-hand[1],rest[0]-hand[0]);
  const dir=mix(origin,Math.atan2(end[1]-hand[1],end[0]-hand[0]),s(.425,.48,p));
  const length=b[2]*.46,dist=Math.hypot(end[0]-hand[0],end[1]-hand[1]);
- const travel=(.55*flight+.45*ease(flight))*(dist-length);
+ const travel=(.26*flight+.74*ease(flight))*(dist-length);
  const ax=hand[0]+Math.cos(dir)*(length+travel),ay=hand[1]+Math.sin(dir)*(length+travel);
  g.save();g.translate(b[0],b[1]);g.rotate(b[3]*Math.PI/180);
  g.scale(b[2]/300,b[2]*b[6]/300);g.translate(-b[4]*300,-b[5]*300);
@@ -317,9 +321,12 @@ function finishSurface(){
  g.scale(scale,scale);g.fillRect(0,0,W/scale,H/scale);g.restore()
 }
 function paint(position){
- const impact=position-.60;
- const progress=position<.60?position*(.755/.6):.755+impact*.245/.40;
- const timeline=position<.60?Math.min(.75,progress):mix(.75,1,step(.802,1,position));
+ // At ~21% per swipe the second gesture ends on full draw.
+ const impact=position-.601;
+ const progress=.342*step(0,.22,position)+.2716*step(.22,.408,position)
+  +.0224*step(.408,.501,position)+.119*step(.501,.601,position)
+  +.245*step(.601,1,position);
+ const timeline=Math.min(.75,progress)+.25*step(.838,1,position);
  const lift=s(.014,.185,impact);
  const breath=s(0,.064,impact)*(1-s(.064,.183,impact));
  const focus=s(.0,.173,impact)*(1-s(.20,.32,impact));
@@ -360,18 +367,18 @@ function paint(position){
  warmth(end[0],end[1],d,impact);
  }else{ctx.clearRect(0,0,W,H);world.style.opacity=1}
  transition(timeline,a,bgW);
- const final=s(.909,.987,timeline),initW=Math.min(W*.45,H*.22);
+ const final=s(.883,.987,timeline),initW=Math.min(W*.45,H*.22);
  const fw=Math.min(W*.81,H*.59),fh=fw*th/tw;
  const yFinal=(H-offerHeight-fh-Math.min(52,H*.055))/2+fh/2;
  if(progress<.8)textAt(W/2,H/2,initW,1-s(.097,.157,progress));
  else textAt(W/2,yFinal+(H+fh/2-yFinal)*(1-final),fw,final);
  const box=initW*1.47;
  rules.style.cssText='left:'+((W-box)/2)+'px;top:'+((H-box)/2)+'px;width:'+box+'px;height:'+box+'px;opacity:'+(1-s(.085,.174,progress));
- const prices=s(.954,1,timeline);
+ const prices=s(.932,1,timeline);
  offers.style.top=(yFinal+fh/2+Math.min(52,H*.055))+'px';offers.style.transform='translate(-50%,'+(1-prices)*55+'px)';offers.style.opacity=prices;
  hint.style.opacity=1-s(0,.048,progress);
 }
-// Only quantized wheel steps are subdivided. No velocity or inertial scrolling.
+// Ease each input delta over a short fixed window without extrapolating velocity.
 let raf=0,expected=-1,steps=[];
 function redraw(){
  const pos=scrollY;
@@ -409,7 +416,7 @@ let drag=null;
 const zoomed=()=>window.visualViewport&&visualViewport.scale>1.01;
 function endTouch(){drag=null}
 addEventListener('touchstart',event=>{
- steps=[];endTouch();
+ endTouch();
  if(event.touches.length!==1||zoomed())return;
  const touch=event.touches[0];
  drag={id:touch.identifier,y:touch.clientY,start:scrollY,range:Math.max(1,document.documentElement.scrollHeight-innerHeight),height:innerHeight}
@@ -419,8 +426,17 @@ addEventListener('touchmove',event=>{
  const touch=event.touches[0];if(touch.identifier!==drag.id)return;
  if(event.cancelable)event.preventDefault();
  const delta=(drag.y-touch.clientY)/drag.height;
- const amount=.179*Math.tanh(delta*1.58);
+ // A half-screen stroke travels ~20%, a full stroke at most one quarter.
+ const distance=Math.abs(delta);
+ const amount=Math.sign(delta)*Math.min(.2503,.211*Math.tanh(distance*3.9)+.041*s(.73,.86,distance));
+ const prior=scrollY;
  scrollTo(0,drag.start+amount*drag.range);
+ expected=scrollY;
+ const change=expected-prior;
+ if(!reduced&&change){
+  const duration=82+88*s(.012,.083,Math.abs(change)/drag.range);
+  steps.push({start:performance.now(),duration,delta:change});
+ }
 },{passive:false});
 for(const type of ['touchend','touchcancel','blur'])addEventListener(type,endTouch,{passive:true});
 async function init(){

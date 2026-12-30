@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>между вами что-то есть</title>
 <style>
-*{box-sizing:border-box}html{background:#090908;scrollbar-width:none;overscroll-behavior:none}body{margin:0;height:300vh;height:300svh;color:#fff8ed;font:15px Arial,sans-serif}::-webkit-scrollbar{display:none}
-main{touch-action:pan-x pinch-zoom;position:fixed;inset:0;overflow:hidden;isolation:isolate}canvas,.stage,.wash,.world{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+*{box-sizing:border-box}html{background:#090908;scrollbar-width:none;overscroll-behavior:none}body{margin:0;height:430vh;height:430svh;color:#fff8ed;font:15px Arial,sans-serif}::-webkit-scrollbar{display:none}
+main{touch-action:pinch-zoom;position:fixed;inset:0;overflow:hidden;isolation:isolate}canvas,.stage,.wash,.world{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .world{opacity:0;overflow:hidden}.stage{will-change:transform}.stage img{position:absolute;left:0;top:0;display:block;transform-origin:0 0;will-change:transform;user-select:none}
-#relax,#woman,#pull,#drop,#arrow{display:none}.wash{background:linear-gradient(#100c0766,transparent 30%,transparent 65%,#10100688),#100c0915}
+#relax,#woman,#pull,#drop,#night{display:none}.wash{background:linear-gradient(#100c0766,transparent 30%,transparent 65%,#10100688),#100c0915}
 #title{position:absolute;left:0;top:0;transform-origin:50% 50%;text-align:center;white-space:nowrap;margin:0;font:400 64px/.89 'Times New Roman',serif;letter-spacing:-.044em;text-shadow:0 2px 18px #0d0b054d;pointer-events:none}
 #title i{display:block;letter-spacing:-.052em}
 #rules{position:absolute;border:1px solid #f5ecd560;pointer-events:none}
@@ -17,8 +17,10 @@ main{touch-action:pan-x pinch-zoom;position:fixed;inset:0;overflow:hidden;isolat
 
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
 @media(max-height:540px){#prices{gap:6px}.free{margin-top:1px}#hint{bottom:6px}}
+@media(pointer:coarse),(max-width:760px){main{height:100svh;bottom:auto}html,body{touch-action:pinch-zoom;overscroll-behavior:none}}
+@media(pointer:coarse){html{overflow:hidden}}
 </style></head>
-<body><main><div class="world"><div class="stage"><img id="land" alt=""><img id="relax" alt=""><img id="woman" alt=""><canvas id="rig"></canvas><img id="pull" alt=""><img id="drop" alt=""><img id="arrow" alt=""></div><div class="wash"></div></div>
+<body><main><div class="world"><div class="stage"><img id="land" alt=""><img id="relax" alt=""><img id="woman" alt=""><canvas id="rig"></canvas><img id="pull" alt=""><img id="drop" alt=""><img id="night" alt=""></div><div class="wash"></div></div>
 <canvas aria-hidden="true"></canvas><div id="rules"></div>
 <h1 id="title">между вами<i>что-то есть</i></h1>
 <div id="prices" style="opacity:0"><span class="offer">один вечер · 1000 ₽</span><span class="offer">месяц · 3000 ₽</span><span class="free">попробовать бесплатно</span></div>
@@ -26,4 +28,4 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.45;strok
 
 </main><script>
 const media=null;
-</script><script src="scene.js"></script></body></html>
+</script><script src="scene.js?v=10"></script></body></html>

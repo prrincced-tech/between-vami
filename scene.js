@@ -1,15 +1,16 @@
 'use strict';
 const $=s=>document.querySelector(s),world=$('.world'),cv=$('main>canvas'),ctx=cv.getContext('2d'),titleEl=$('#title'),rules=$('#rules'),offers=$('#prices'),hint=$('#hint');
-const E=Object.fromEntries(['land','pull','woman','relax','drop','arrow'].map(k=>[k,$('#'+k)]));
+const E=Object.fromEntries(['land','pull','woman','relax','drop','night'].map(k=>[k,$('#'+k)]));
 const clamp=x=>Math.max(0,Math.min(1,x)),mix=(a,b,t)=>a+(b-a)*t,step=(a,b,x)=>clamp((x-a)/(b-a)),ease=x=>x*x*(3-2*x),s=(a,b,x)=>ease(step(a,b,x)),out=t=>1-(1-t)**3;
 const tau=Math.PI*2, reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const small=matchMedia('(pointer:coarse), (max-width: 760px)').matches;
 let W,H,R,mob,U,X,Y,base,designW,designH,tw,th,offerHeight;
-const file=n=>media?media[n]:'media/'+n+'.webp';
+const file=n=>media?media[n]:'media/'+n+'.webp?v=10';
 let seed=27629;function random(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
 
 function layout(){
- W=world.offsetWidth;H=world.offsetHeight;R=Math.min(devicePixelRatio,2,2350/Math.max(W,H));cv.width=W*R;cv.height=H*R;ctx.setTransform(R,0,0,R,0,0);
- rig.width=cv.width;rig.height=cv.height;g.setTransform(R,0,0,R,0,0);g.imageSmoothingQuality='medium';mob=W/H<1.07;designW=mob?1000:1920;designH=mob?2000:1080;
+ W=world.offsetWidth;H=world.offsetHeight;R=Math.min(devicePixelRatio,small?1.25:2,(small?1120:2350)/Math.max(W,H));cv.width=W*R;cv.height=H*R;ctx.setTransform(R,0,0,R,0,0);
+ rig.width=cv.width;rig.height=cv.height;g.setTransform(R,0,0,R,0,0);g.imageSmoothingQuality=small?'low':'medium';mob=W/H<1.07;designW=mob?1000:1920;designH=mob?2000:1080;
  U=Math.min(W/designW,H/designH);if(mob)U=Math.min(U*1.12,W/1000,H/1660);
  X=(W-U*designW)/2;Y=(H-U*designH)/2;
  const src=file(mob?'tall':'wide');if(E.land.getAttribute('src')!==src)E.land.src=src;
@@ -31,7 +32,7 @@ function glow(x,y,r,opacity,color='255,221,162'){
  for(let [k,a] of [[0,1],[.12,.86],[.35,.35],[.68,.095],[1,0]])g.addColorStop(k,'rgba('+color+','+(opacity*a)+')');
  ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)
 }
-const plate=document.createElement('canvas'),c=plate.getContext('2d',{willReadFrequently:true});
+
 const field=new Float32Array(512*512);
 for(let size=128;size>=2;size/=2){
  const n=512/size,grid=Float32Array.from({length:n*n},()=>random()-.5);
@@ -45,38 +46,39 @@ for(let size=128;size>=2;size/=2){
 }
 function noise(x,y){return field[((y&511)<<9)+(x&511)]}
 // A fixed cloud texture in world coordinates. Its zoom is driven by the same scroll value as the aperture.
-const sky=document.createElement('canvas');
-function makeSky(){
- const n=1440,k=sky.getContext('2d');sky.width=sky.height=n;
- const im=k.createImageData(n,n),b=im.data;
- for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-  let i=(y*n+x)*4,u=x/n-.5,v=y/n-.5;
-  let f=noise(x*.38,y*.38),m=noise(x*.78+48*f,y*.78+81*f),fine=noise(x*2,y*2);
-  const band=Math.exp(-11*(u*u+v*v)-14*(u-v*.57+.105*f)**2);
-  const haze=band*(.36+Math.abs(m+.41*f+.16*fine))**2;
-  const cloud=band*clamp(.6+f*.8+m*.32);
-  const dust=haze*(9+random()**10*89)+random()*3;
-  b[i]=3+cloud*8+dust;b[i+1]=9+cloud*35+dust;b[i+2]=19+cloud*33+dust*.91;b[i+3]=255;
+const sky=E.night;
+// A single moving cutout with a textured rim. No pixel readback or texture uploads.
+function mobileReveal(q,exit,progress){
+ const x=W*.5,y=H*(exit?.455:.5),d=Math.min(W,H);
+ const r=Math.hypot(x,H-y)*1.18*(exit?q**1.7:1-(1-q)**2.2);
+ const a=Math.min(d*.088,r*.26),path=new Path2D(),count=384;
+ for(let i=0;i<count;i++){
+  const angle=i*tau/count,cs=Math.cos(angle),sn=Math.sin(angle);
+  const u=256+cs*153+q*97,v=256+sn*153-q*133;
+  const radial=r+a*(noise(u,v)+.37*noise(u*3,v*3)+.16*noise(u*11,v*11));
+  path.lineTo(x+cs*radial,y+sn*radial);
  }
- k.putImageData(im,0,0);k.globalCompositeOperation='lighter';
- // Small particles follow folds in the painted night sky, not a uniform grid.
- for(let i=0;i<42000;i++){
-  const x=random()*n,y=random()*n,u=x/n-.5,v=y/n-.5;
-  const f=noise(x*.38,y*.38),m=noise(x*.78+48*f,y*.78+81*f);
-  const density=Math.exp(-9*(u*u+v*v)-20*(u-v*.57+.105*f)**2)*(.23+Math.abs(m+.41*f))**2;
-  if(random()>density*2.6)continue;
-  const size=.4+random()**4*1.7;
-  k.fillStyle='rgba(251,237,214,'+Math.min(.7,density*.86)+')';
-  k.beginPath();k.arc(x,y,size,0,tau);k.fill();
+ path.closePath();
+ ctx.save();
+ if(exit){
+  ctx.fillStyle='rgba(6,12,17,'+(.69*s(.17,.68,q))+')';ctx.fillRect(0,0,W,H);
+  ctx.clip(path);
+  const side=Math.max(W,H)*mix(1.02,1.31,step(.752,1,progress));
+  ctx.drawImage(sky,(W-side)/2,(H-side)/2,side,side);
+  if(progress>.91){ctx.fillStyle='rgba(2,9,22,'+(.39*s(.91,.992,progress))+')';ctx.fillRect(0,0,W,H)}
+ }else{
+  const outside=new Path2D(path);outside.rect(-1,-1,W+2,H+2);
+  ctx.fillStyle='#030304';ctx.fill(outside,'evenodd')
  }
- for(let i=0;i<5200;i++){
-  let x=random()*n,y=random()*n,z=random()**10,r=.24+z*1.3;
-  k.fillStyle='rgba(255,239,216,'+(.12+z*.55)+')';k.beginPath();k.arc(x,y,r,0,tau);k.fill();
-  if(i%277)continue;
-  let d=random()**2*23+4,h=k.createRadialGradient(x,y,0,x,y,d);
-  h.addColorStop(0,'#fff2dfff');h.addColorStop(.17,'#ffecc455');h.addColorStop(1,'#ffeddb00');k.fillStyle=h;
-  k.fillRect(x-d,y-d,2*d,2*d);k.fillStyle='#fff7df66';k.fillRect(x-d,y-.45,2*d,.9);k.fillRect(x-.45,y-d,.9,2*d);
+ ctx.restore();
+ if(q<=0||q>.97)return;
+ ctx.save();ctx.globalAlpha=s(0,.046,q)*(1-s(.8,.97,q));
+ ctx.lineJoin='round';
+ for(const [width,colour] of [[12,'#fff0dc14'],[5,'#ffe7ca33'],[1.4,'#fffaedb5']]){
+  ctx.lineWidth=width;ctx.strokeStyle=colour;ctx.stroke(path)
  }
+ if(exit)glow(x,y,d*(.16+.42*q),s(0,.082,q)*(1-s(.11,.24,q)),'255,246,226');
+ ctx.restore()
 }
 // Render the contour and reveal in one pass. Keep Canvas2D as a fallback.
 function createEffect(){
@@ -167,6 +169,7 @@ function transition(progress,a,bgW){
  const exit=progress>=.752,q=exit?step(.752,.963,progress):step(.012,.144,progress);
  if(!exit&&q===1)return;
  if(!exit&&!q){ctx.fillStyle='#030304';ctx.fillRect(0,0,W,H);return}
+ if(small||!effect)return mobileReveal(q,exit,progress);
  if(exit){
   const width=Math.max(W,H)*mix(1.02,1.31,step(.752,1,progress));
   ctx.drawImage(sky,(W-width)/2,(H-width)/2,width,width);
@@ -178,47 +181,10 @@ function transition(progress,a,bgW){
   if(q===1)return
  }
  const scale=Math.min(R,Math.sqrt((effect?960000:295000)/(W*H))),w=Math.round(W*scale),h=Math.round(H*scale);
- let layer;
- if(effect)layer=effect(w,h,bgW,q,exit);
- else{
- if(plate.width!==w||plate.height!==h){plate.width=w;plate.height=h}
- c.setTransform(w/W,0,0,h/H,0,0);
- const bh=bgW*E.land.naturalHeight/E.land.naturalWidth;
- c.drawImage(E.land,(W-bgW)/2,(H-bh)/2,bgW,bh);
- c.drawImage(rig,0,0,W,H);
- const im=c.getImageData(0,0,w,h),b=im.data,l=new Uint8Array(w*h);
- for(let j=0;j<l.length;j++)l[j]=(b[4*j]+2*b[4*j+1]+b[4*j+2])>>2;
- const D=Math.min(w,h),cy=h*(exit?.455:.5),span=Math.hypot(w*.5,h-cy);
- const radius=span*1.18*(exit?q**1.7:1-(1-q)**2.2),motion=q*170;
- const engrave=exit?s(.17,.615,q):0,amp=Math.min(D*.086,radius*.41);
- const spark=exit ? .72*(1-s(.17,.43,q)):.22;
- for(let y=0;y<h;y++){
-  let shade=(.91-.26*Math.max(0,1-y/(.3*h),(y/h-.65)/.35))*(1-.79*engrave);
-  for(let x=0;x<w;x++){
-   const i=y*w+x,o=i*4;
-   const d=Math.sqrt((x-w*.5)**2+(y-cy)**2)-radius;
-   let gap=exit?d:-d,hot=0;
-   if(Math.abs(d)<amp*2.3){
-    const f=noise(x*.72+motion,y*.72-motion),m=noise(x*2.1-motion,y*2.1+motion);
-    const r=noise(x*13+motion*4,y*9-motion*2);
-    gap+=amp*(f+.34*m+.23*r);
-    let band=Math.max(0,1-Math.abs(gap)/(amp*.53+.05));
-    hot=band*band*Math.max(.01,.33+f+m*.72+r*.89+spark*1.5)*300;
-   }
-   const alpha=s(-1.8,2,gap);
-   if(!alpha&&!hot){b[o]=b[o+1]=b[o+2]=2;b[o+3]=exit?0:255;continue}
-   const edge=engrave?Math.max(0,Math.abs(l[i-1]-l[i+1])+Math.abs(l[i-w]-l[i+w])-6)*engrave*1.46:0;
-   const opacity=exit?Math.max(alpha,Math.min(1,hot/165)):1;
-   const gain=alpha*shade/opacity,light=(hot+edge*alpha)/opacity;
-   b[o]=b[o]*gain+light;b[o+1]=b[o+1]*gain+light*.979;b[o+2]=b[o+2]*gain+light*.946;b[o+3]=255*opacity;
-  }
- }
- c.putImageData(im,0,0);layer=plate;
- }
+ const layer=effect(w,h,bgW,q,exit);
  ctx.save();ctx.globalAlpha=exit?1-s(.89,1,q):1-s(.78,1,q);
 
- if(effect)layer.style.opacity=ctx.globalAlpha;
- else ctx.drawImage(layer,0,0,W,H);
+ layer.style.opacity=ctx.globalAlpha;
  ctx.restore();
  if(exit){
   ctx.save();ctx.globalCompositeOperation='lighter';
@@ -233,16 +199,33 @@ const rig=$('#rig'),g=rig.getContext('2d');
 const fingers=[[68,174],[71,171],[76,165],[84,163],[90,160],[97,155],[104,151],[113,146],[120,141]];
 const tips=[[22,115,46,284],[22,115,46,284],[22,115,46,284],[17,120,56,287],[15,125,64,289],[11,134,77,290],[8,142,92,290],[6,153,109,289],[6,163,119,287]];
 const blend=document.createElement('canvas'),ink=blend.getContext('2d');
-blend.width=blend.height=418;ink.globalCompositeOperation='lighter';
+blend.width=blend.height=small?264:418;ink.globalCompositeOperation='lighter';
+// Matte wood and soft ochre feather marks at the scale of the painted bow.
+const arrow=document.createElement('canvas');
+function makeArrow(){
+ arrow.width=360;arrow.height=56;
+ const k=arrow.getContext('2d');k.translate(0,28);
+ function mark(colour,points){
+  k.fillStyle=colour;k.beginPath();for(const [x,y] of points)k.lineTo(x,y);k.closePath();k.fill()
+ }
+ mark('#644c38',[[14,-2.6],[168,-2],[352,-2.5],[358,1],[207,2.7],[16,2]]);
+ mark('#b39165',[[18,-2.6],[340,-2],[347,-.6],[26,.4]]);
+ mark('#856348',[[0,0],[32,-10],[27,0],[32,8]]);
+ mark('#bf9c70',[[1,0],[30,-9],[25,-1]]);
+ mark('#c2af8c',[[290,-2],[310,-11],[347,-13],[334,-2]]);
+ mark('#968163',[[291,2],[337,1],[346,11],[313,10]]);
+ mark('#d9c7a2',[[301,-5],[316,-11],[337,-12],[317,-8]]);
+}
 function archer(b,end,p,impact){
  const released=p>=.48,flight=step(.48,.65,p);
- const phase=released?step(.48,.70,p):step(.06,.415,p);
+ const phase=released?step(.48,.73,p):step(.06,.448,p);
  const frame=8*(.58*phase+.42*ease(phase)),index=Math.min(7,Math.floor(frame));
  const between=points=>points[index].map((v,i)=>mix(v,points[index+1][i],frame-index));
  const [hx,hy]=released?fingers[8]:between(fingers), [x,y,u,v]=released?between(tips):tips[0];
  const hand=point(b,hx/300,hy/300),rest=point(b,25/300,204/300);
  const target=released?end:rest;
- const dir=Math.atan2(target[1]-hand[1],target[0]-hand[0]);
+ const origin=Math.atan2(rest[1]-hand[1],rest[0]-hand[0]);
+ const dir=mix(origin,Math.atan2(end[1]-hand[1],end[0]-hand[0]),s(.425,.48,p));
  const length=b[2]*.46,dist=Math.hypot(end[0]-hand[0],end[1]-hand[1]);
  const travel=(.55*flight+.45*ease(flight))*(dist-length);
  const ax=hand[0]+Math.cos(dir)*(length+travel),ay=hand[1]+Math.sin(dir)*(length+travel);
@@ -262,11 +245,11 @@ function archer(b,end,p,impact){
  const ny=hy+Math.sin(angle)*delta/b[6],nx=hx+Math.cos(angle)*delta;
  g.beginPath();g.moveTo(x,y);
  if(nx>mix(x,u,(ny-y)/(v-y)))g.lineTo(nx,ny);
- g.lineTo(u,v);g.strokeStyle='#523216bb';g.lineWidth=1.45;g.stroke();
- g.lineWidth=.65;g.strokeStyle='#ffdda1';g.stroke();g.restore();
+ g.lineTo(u,v);g.strokeStyle='#58452f99';g.lineWidth=1.15;g.stroke();
+ g.lineWidth=.65;g.strokeStyle='#cab38b';g.stroke();g.restore();
  if(impact<.039){
   g.save();g.translate(ax,ay);g.rotate(dir-Math.PI);g.globalAlpha=1-s(.006,.039,impact);
-  g.drawImage(E.arrow,-length*.032,-length*.286,length*1.061,length*.572);g.restore();
+  g.drawImage(arrow,0,-length*31/360,length,length*62/360);g.restore();
  }
  return [ax,ay,dir,flight]
 }
@@ -286,10 +269,12 @@ function warmth(x,y,d,hit){
 }
 // Use two registered tracks. Hair, fabric and the rest of the body stay in the original painting.
 const portrait=document.createElement('canvas'),brush=portrait.getContext('2d');
-portrait.width=1140;portrait.height=1380;
+portrait.width=small?570:1140;portrait.height=small?690:1380;
+if(small)brush.scale(.5,.5);
 let lastEye=-1,lastHand=-1;
 function response(hit){
  const eye=15*s(.012,.134,hit),hand=15*s(.039,.188,hit);
+
  if(lastEye===eye&&lastHand===hand)return portrait;
  if(lastEye<0)brush.drawImage(E.woman,0,0);
  function update(frame,x,offset){
@@ -326,7 +311,7 @@ function makeGrain(){
  k.putImageData(ref,0,0);grain=g.createPattern(tex,'repeat');
 }
 function finishSurface(){
- if(!grain)return;
+ if(!grain||small)return;
  g.save();g.globalCompositeOperation='source-atop';const haze=g.createLinearGradient(.37*W,.62*H,.7*W,.39*H);haze.addColorStop(0,'#403c3000');haze.addColorStop(1,'#39383226');g.fillStyle=haze;g.fillRect(0,0,W,H);g.fillStyle=grain;
  const scale=Math.max(.62,Math.min(1.15,W/1240));
  g.scale(scale,scale);g.fillRect(0,0,W/scale,H/scale);g.restore()
@@ -348,7 +333,7 @@ function paint(position){
  let z=1+1.10*(1-intro)-.06*approach+.53*pull;
  let dx=(mob?1110:1540)*(1-intro)**1.12;
  let a=[X+U*((mob?290:537)-dx-(mob?510*(1-s(.11,.185,progress)):0)-(mob?10:76)*approach-(mob?135:365)*pull),Y+U*((mob?958:345)+(mob?190:-165)*(1-intro)+(mob?57:42)*approach+designH*f),U*(mob?724:724)*z,(mob?-12:12)-(mob?-19:15)*(1-intro)+turn*.65,345/670,69/811,1380/1140];
- let b=[X+U*((mob?692:1370)+dx+(mob?9:60)*approach+(mob?147:400)*pull),Y+U*((mob?630:271)-188*(1-intro)-(mob?21:16)*approach-designH*f),U*(mob?524:747)*z,(mob?-16:20.5)+19*(1-intro)-turn*.7-4*shot,203/700,298/700,1/.944];
+ let b=[X+U*((mob?692:1370)+dx+(mob?9:60)*approach+(mob?147:400)*pull),Y+U*((mob?585:271)-188*(1-intro)-(mob?21:16)*approach-designH*f),U*(mob?524:747)*z,(mob?-16:20.5)+19*(1-intro)-turn*.7-4*shot,203/700,298/700,1/.944];
  b[2]*=.944;
  // Rotate about the waist so her head lifts and her feet follow naturally.
  const waist=point(a,.49,.423);
@@ -358,11 +343,12 @@ function paint(position){
  a[0]+=waist[0]-pivot[0]+U*((mob?61:124)*focus-9*breath);
  a[1]+=waist[1]-pivot[1]+U*((mob?-33:-12)*lift+7*breath);
  b[0]+=U*(mob?46:98)*focus;b[1]-=U*22*focus;
- const end=point(a,.502,.272);
+ const end=point(a,mob?.477:.502,.272);
  const aimPt=point(b,120/300,141/300);
  const desired=Math.atan2(end[1]-aimPt[1],end[0]-aimPt[0])*180/Math.PI-144.93;
  b[3]=mix(b[3],desired,approach)-1*shot;
  g.clearRect(0,0,W,H);
+ if(position>.085&&timeline<.964){
  g.save();g.translate(a[0],a[1]);g.rotate(a[3]*Math.PI/180);
  g.drawImage(response(impact),-a[4]*a[2],-a[5]*a[2]*a[6],a[2],a[2]*a[6]);g.restore();
  const [ax,ay,dir,flight]=archer(b,end,p,impact);
@@ -371,8 +357,8 @@ function paint(position){
  world.style.opacity=1;
  
  const d=Math.min(W,H);
- glow(ax,ay,d*.052,.99*s(.48,.505,p)*(1-s(.65,.68,p)));
  warmth(end[0],end[1],d,impact);
+ }else{ctx.clearRect(0,0,W,H);world.style.opacity=1}
  transition(timeline,a,bgW);
  const final=s(.909,.987,timeline),initW=Math.min(W*.45,H*.22);
  const fw=Math.min(W*.81,H*.59),fh=fw*th/tw;
@@ -418,22 +404,33 @@ function wheel(event){
  }
 }
 addEventListener('wheel',wheel,{passive:false});
-let finger=null;
-addEventListener('touchstart',e=>{steps=[];finger=e.touches.length===1?e.touches[0].clientY:null},{passive:true});
-addEventListener('touchmove',e=>{
- if(finger===null||e.touches.length!==1)return;
- const y=e.touches[0].clientY,maxStep=innerHeight*.09;
- scrollTo(0,scrollY+Math.min(maxStep,Math.max(-maxStep,finger-y)));
- finger=y;
+// Single-touch travel is bounded for the entire gesture, including native momentum.
+let drag=null;
+const zoomed=()=>window.visualViewport&&visualViewport.scale>1.01;
+function endTouch(){drag=null}
+addEventListener('touchstart',event=>{
+ steps=[];endTouch();
+ if(event.touches.length!==1||zoomed())return;
+ const touch=event.touches[0];
+ drag={id:touch.identifier,y:touch.clientY,start:scrollY,range:Math.max(1,document.documentElement.scrollHeight-innerHeight),height:innerHeight}
 },{passive:true});
+addEventListener('touchmove',event=>{
+ if(!drag||event.touches.length!==1||zoomed()){endTouch();return}
+ const touch=event.touches[0];if(touch.identifier!==drag.id)return;
+ if(event.cancelable)event.preventDefault();
+ const delta=(drag.y-touch.clientY)/drag.height;
+ const amount=.179*Math.tanh(delta*1.58);
+ scrollTo(0,drag.start+amount*drag.range);
+},{passive:false});
+for(const type of ['touchend','touchcancel','blur'])addEventListener(type,endTouch,{passive:true});
 async function init(){
- try{effect=createEffect()}catch(error){console.warn(error)}
- makeSky();
+ try{if(!small)effect=createEffect()}catch(error){console.warn(error)}
+ makeArrow();
  layout();
- for(const k of ['pull','drop','woman','relax','arrow'])E[k].src=file(k);
+ for(const k of ['pull','drop','woman','relax','night'])E[k].src=file(small&&['pull','drop'].includes(k)?k+'Small':k);
  await Promise.all(Object.values(E).map(i=>i.decode()));
- makeGrain();E.land.onload=()=>{makeGrain();redraw()};
- addEventListener('resize',()=>{layout();redraw()});
+ if(!small)makeGrain();E.land.onload=()=>{if(!small)makeGrain();redraw()};
+ addEventListener('resize',()=>{if(world.offsetWidth!==W||world.offsetHeight!==H){layout();redraw()}});
  addEventListener('scroll',()=>{if(!raf)redraw()},{passive:true});
  redraw();window.ready=true;
 }

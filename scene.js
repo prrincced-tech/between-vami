@@ -220,6 +220,15 @@ function makeArrow(){
  mark('#968163',[[291,2],[337,1],[346,11],[313,10]]);
  mark('#d9c7a2',[[301,-5],[316,-11],[337,-12],[317,-8]]);
 }
+// Cosine acceleration at the ends, steady velocity over the middle of the shot.
+const launch=.442, contact=.632;
+function shotDistance(t){
+ const ramp=.2;
+ const start=x=>(x-ramp*Math.sin(Math.PI*x/ramp)/Math.PI)*.5/(1-ramp);
+ if(t<ramp)return start(t);
+ if(t>1-ramp)return 1-start(1-t);
+ return (t-ramp*.5)/(1-ramp)
+}
 function archer(b,end,p,impact){
  const released=p>=.48,flight=step(.48,.65,p);
  const phase=released?step(.48,.73,p):s(.06,.448,p);
@@ -231,7 +240,7 @@ function archer(b,end,p,impact){
  const origin=Math.atan2(rest[1]-hand[1],rest[0]-hand[0]);
  const dir=mix(origin,Math.atan2(end[1]-hand[1],end[0]-hand[0]),s(.425,.48,p));
  const length=b[2]*.46,dist=Math.hypot(end[0]-hand[0],end[1]-hand[1]);
- const travel=(.26*flight+.74*ease(flight))*(dist-length);
+ const travel=shotDistance(flight)*(dist-length);
  const ax=hand[0]+Math.cos(dir)*(length+travel),ay=hand[1]+Math.sin(dir)*(length+travel);
  g.save();g.translate(b[0],b[1]);g.rotate(b[3]*Math.PI/180);
  g.scale(b[2]/300,b[2]*b[6]/300);g.translate(-b[4]*300,-b[5]*300);
@@ -322,10 +331,10 @@ function finishSurface(){
 }
 function paint(position){
  // At ~21% per swipe the second gesture ends on full draw.
- const impact=position-.601;
+ const impact=position-contact;
  const progress=.342*step(0,.22,position)+.2716*step(.22,.408,position)
-  +.0224*step(.408,.501,position)+.119*step(.501,.601,position)
-  +.245*step(.601,1,position);
+  +.0224*step(.408,launch,position)+.119*step(launch,contact,position)
+  +.245*step(contact,1,position);
  const timeline=Math.min(.75,progress)+.25*step(.838,1,position);
  const lift=s(.014,.185,impact);
  const breath=s(0,.064,impact)*(1-s(.064,.183,impact));
@@ -407,7 +416,7 @@ function wheel(event){
  const prior=scrollY;
  scrollTo(0,next);expected=scrollY;remainder=next-expected;
  if(!reduced&&(pixels>=8||event.deltaMode)&&prior!==expected){
-  steps.push({start:performance.now(),duration:pixels>=38?135:80,delta:expected-prior});
+  steps.push({start:performance.now(),duration:pixels>=38?165:90,delta:expected-prior});
  }
 }
 addEventListener('wheel',wheel,{passive:false});
@@ -434,7 +443,10 @@ addEventListener('touchmove',event=>{
  expected=scrollY;
  const change=expected-prior;
  if(!reduced&&change){
-  const duration=82+88*s(.012,.083,Math.abs(change)/drag.range);
+  // Use the same gesture distance, with a wider smoothing window around the release.
+  const mid=(expected+prior)*.5/drag.range;
+  const shotWeight=s(.29,launch,mid)*(1-s(contact,.78,mid));
+  const duration=92+78*s(.012,.083,Math.abs(change)/drag.range)+shotWeight*94;
   steps.push({start:performance.now(),duration,delta:change});
  }
 },{passive:false});
